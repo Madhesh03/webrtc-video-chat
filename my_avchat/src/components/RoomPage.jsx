@@ -1,14 +1,15 @@
 import {useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import Peer from 'simple-peer/simplepeer.min.js';
 import { socket } from "../socket";
-import { FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaPaperPlane} from "react-icons/fa";
+import { FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaPaperPlane, FaPhoneSlash} from "react-icons/fa";
 
 export default function RoomPage(){
 
     const {roomId:paramRoomId} = useParams();
-    const reduxRoomId = useSelector(state => state.room.roomId)
+    const navigate = useNavigate();
+    const reduxRoomId = useSelector(state => state.room.roomId);
     
     const roomId = reduxRoomId || paramRoomId;
     const userData = useSelector(state => state.room);
@@ -24,6 +25,8 @@ export default function RoomPage(){
     const [remoteUsers, setRemoteUsers] = useState({});
     const [chatInput,setChatInput] = useState('');
     const [messages,setMessages] = useState([]);
+    const [mediaStatus, setMediaStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
+    const [errorMessage, setErrorMessage] = useState('');
     
     const createPeerConnection = (userId,username,isInitiator) => {
                     const peer = new Peer({
@@ -108,7 +111,7 @@ export default function RoomPage(){
 
                 videoRef.current = stream.getVideoTracks()[0];
                 videoRef.current.enabled = camEnabled;
-
+                
                 socket.on('existing-users',(existingUsers) => {
                     existingUsers.forEach(user => {
                         createPeerConnection(user.id,user.username,true);
@@ -132,16 +135,39 @@ export default function RoomPage(){
                     }
                 })
 
+                socket.on('user-disconnected',({disconnectId}) => {
+                    if(peersRef.current[disconnectId]){
+                        peersRef.current[disconnectId].destroy();
+                    }
+                    delete peersRef.current[disconnectId];
+                    setRemoteUsers(prev => {
+                        const updated = {...prev};
+                        delete updated[disconnectId];
+                        return updated;
+                    });
+
+                })
+
             if (!userData.isHost && roomId) {
                 socket.emit('join-room', {
                     roomId: roomId,
                     username: userData.username
                 });
             }
+                if (VideoElementRef.current) {
                 VideoElementRef.current.srcObject = stream;
-                
+                }
+                setMediaStatus('ready');
             }catch(err){
-                console.log('Permission error',err)
+                console.log('Permission error',err);
+                setMediaStatus('error');
+                if (err.name === 'NotAllowedError') {
+                    setErrorMessage('Camera and microphone access was denied. Please allow permissions and try again.');
+                } else if (err.name === 'NotFoundError') {
+                    setErrorMessage('No camera or microphone found on this device.');
+                } else {
+                    setErrorMessage('Could not access your camera or microphone.');
+                }
             }
         }
         getMedia();
@@ -151,6 +177,8 @@ export default function RoomPage(){
             socket.off('conn-prepare');
             socket.off('conn-init');
             socket.off('conn-signal');
+            socket.off('existing-users');
+            socket.off('user-disconnected');
 
             streamRef.current?.getTracks().forEach(track => track.stop());
 
@@ -212,6 +240,33 @@ export default function RoomPage(){
             }
         })
     }
+
+    const endCall = () => {
+        socket.disconnect();
+        setTimeout(() => {
+            navigate('/')
+        }, 300);
+    }
+
+    if (mediaStatus === 'loading') {
+        return (
+            <div className="loading-screen">
+                <div className="loading-spinner"></div>
+                <p>Requesting camera & microphone...</p>
+            </div>
+        );
+    }
+
+    if (mediaStatus === 'error') {
+        return (
+            <div className="error-screen">
+                <div className="error-icon">⚠️</div>
+                <h2>Can't access camera</h2>
+                <p>{errorMessage}</p>
+                <button onClick={() => navigate('/')}>Go back home</button>
+            </div>
+        );
+    }
 return (
     <div className="room-shell">
 
@@ -231,6 +286,13 @@ return (
                     }
                 </div>
             </div>
+
+            {Object.keys(remoteUsers).length === 0 && (
+                <div className="waiting-banner">
+                    <div className="waiting-dot"></div>
+                    Waiting for others to join...
+                </div>
+            )}
 
             {Object.entries(remoteUsers).map(([userId, user]) => (
                 <div className="RemoteVideo" key={userId}>
@@ -271,6 +333,10 @@ return (
                 <FaPaperPlane size={24} onClick={sendMessage} />
             </div>
         </div>
+
+        <button onClick={endCall}>
+            <FaPhoneSlash size={20} />
+        </button>
 
     </div>
 )

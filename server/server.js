@@ -17,11 +17,17 @@ const io = new Server(server,{
 })
 const rooms = {};
 io.on('connection',(socket) => {
+
+    let currentRoomId = null;
+    let currentUser = null;
+
     console.log("connected",`socket id : ${socket.id}`)
 
     socket.on('create-new-room',(data,callback) => {
         
         const {roomId, username} = data;
+        currentRoomId = roomId;
+        currentUser = username;
         console.log(roomId,username);
 
         if(rooms[roomId]){
@@ -50,18 +56,22 @@ io.on('connection',(socket) => {
             console.log('Room does not exist');
             return;
         }
-        else if(rooms.length >=4){
+        else if(rooms[roomId].users.length >= 4){
             console.log('Room full');
             return;
         }
+
+        // const existingUsers = rooms[roomId].users.map(user => user);
+        const existingUsers = rooms[roomId].users.filter(user => user.id !== socket.id);
+        console.log('existing users received:', existingUsers); // ← add this
+
+        socket.emit('existing-users',existingUsers);
+        
+        socket.join(roomId);
         rooms[roomId].users.push({
             id:socket.id,
             username
         })
-        const existingUsers = rooms[roomId].users.map(user => user);
-
-        socket.emit('existing-users',existingUsers);
-        socket.join(roomId);
         socket.to(roomId).emit('conn-prepare',{userId:socket.id , username})
 
         console.log(`User ${username} joined the room`)
@@ -76,6 +86,21 @@ io.on('connection',(socket) => {
             userId: socket.id,
             signaldata
         })
+    })
+
+    socket.on('disconnect',() => {
+        console.log(`User ${currentUser} disconnected`);
+        socket.to(currentRoomId).emit('user-disconnected',({disconnectId:socket.id}));
+
+        if(currentRoomId && rooms[currentRoomId]){
+            rooms[currentRoomId].users = rooms[currentRoomId].users.filter(
+                user => user.id !== socket.id
+            );
+
+          if(rooms[currentRoomId].users.length === 0){
+                delete rooms[currentRoomId];
+           }
+        }
     })
     // socket.on('conn-init',({userId}) =>{
     //     socket.to(userId).emit('conn-init',{userId:socket.id})

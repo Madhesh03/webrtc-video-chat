@@ -304,12 +304,14 @@ form button:active { transform: translateY(0); }
 
 /* ── Video Grid Area (left column) ── */
 .video-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-content: start;
   gap: 12px;
   padding: 20px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
 }
 
 /* ── Local Video ── */
@@ -317,12 +319,11 @@ form button:active { transform: translateY(0); }
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  width: 300px;
+  width: 100%;
   box-shadow: var(--shadow-card);
   transition: var(--transition);
 }
@@ -332,9 +333,8 @@ form button:active { transform: translateY(0); }
 .RemoteVideo video {
   width: 100%;
   display: block;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: #000;
-  aspect-ratio: 4/3;
+  aspect-ratio: 16/9;
   object-fit: cover;
 }
 
@@ -373,12 +373,11 @@ form button:active { transform: translateY(0); }
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  width: 300px;
+  width: 100%;
   box-shadow: var(--shadow-card);
   transition: var(--transition);
   animation: videoFadeIn 0.4s ease;
@@ -399,6 +398,34 @@ form button:active { transform: translateY(0); }
   width: 100%;
   background: var(--surface-2);
   border-top: 1px solid var(--border);
+}
+
+/* ── End Call Button ── */
+.room-shell > button {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: none;
+  background: var(--danger);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 24px rgba(240,92,110,0.45);
+  transition: var(--transition);
+}
+.room-shell > button:hover {
+  transform: translateX(-50%) scale(1.1);
+  box-shadow: 0 6px 32px rgba(240,92,110,0.65);
+}
+.room-shell > button:active {
+  transform: translateX(-50%) scale(0.96);
 }
 
 /* ── Icon Buttons (mic/cam) ── */
@@ -556,22 +583,195 @@ svg[style*="color:red"] {
 }
 
 /* ============================================================
-   RESPONSIVE — narrow / mobile
+   LOADING & ERROR STATES
    ============================================================ */
-@media (max-width: 820px) {
+
+/* Full-screen loading overlay (media permission pending) */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: var(--bg);
+}
+
+.loading-spinner {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--surface-3);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-screen p {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+/* Error screen (permission denied / device not found) */
+.error-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--bg);
+  padding: 24px;
+  text-align: center;
+}
+
+.error-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--danger-dim);
+  border: 1px solid var(--danger);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+.error-screen h2 {
+  font-family: 'Syne', sans-serif;
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.error-screen p {
+  font-size: 14px;
+  color: var(--text-secondary);
+  max-width: 320px;
+  line-height: 1.6;
+}
+
+.error-screen button {
+  margin-top: 8px;
+  padding: 12px 28px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.error-screen button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+/* Waiting state — no remote users yet */
+.waiting-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  align-self: flex-start;
+}
+
+.waiting-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.75); }
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+
+/* Tablet: collapse chat below video */
+@media (max-width: 900px) {
   .room-shell {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr auto;
+    height: 100dvh;
   }
   .chat-container {
     grid-column: 1;
     grid-row: 2;
-    height: 280px;
+    height: 260px;
     border-left: none;
     border-top: 1px solid var(--border);
   }
-  .localVideo,
-  .RemoteVideo { width: 160px; }
-  .localVideo video,
-  .RemoteVideo video { aspect-ratio: 4/3; }
+  .video-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    padding: 12px;
+    gap: 10px;
+  }
+  .room-shell > button {
+    bottom: 280px; /* float above chat panel */
+  }
+}
+
+/* Mobile */
+@media (max-width: 540px) {
+  .video-grid {
+    grid-template-columns: 1fr 1fr;
+    padding: 10px;
+    gap: 8px;
+  }
+  .localVideo > div,
+  .RemoteVideo > div {
+    padding: 8px 12px;
+    gap: 10px;
+  }
+  .chat-container {
+    height: 240px;
+  }
+  .chat-container::before {
+    padding: 14px 16px 12px;
+  }
+  .show-messages {
+    padding: 10px 12px;
+  }
+  .chat-input-row {
+    padding: 8px 10px;
+  }
+  form {
+    padding: 32px 24px;
+  }
+  .home-buttons button {
+    width: 220px;
+  }
+}
+
+/* Very small screens — single column videos */
+@media (max-width: 360px) {
+  .video-grid {
+    grid-template-columns: 1fr;
+  }
 }
