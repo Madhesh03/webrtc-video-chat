@@ -61,6 +61,8 @@ io.on('connection',(socket) => {
             return;
         }
 
+        currentRoomId = roomId;
+        currentUser = username;
         // const existingUsers = rooms[roomId].users.map(user => user);
         const existingUsers = rooms[roomId].users.filter(user => user.id !== socket.id);
         console.log('existing users received:', existingUsers); // ← add this
@@ -88,20 +90,22 @@ io.on('connection',(socket) => {
         })
     })
 
-    socket.on('disconnect',() => {
-        console.log(`User ${currentUser} disconnected`);
-        socket.to(currentRoomId).emit('user-disconnected',({disconnectId:socket.id}));
+    socket.on('disconnect', () => {
+    console.log(`User ${currentUser} disconnected`);
 
-        if(currentRoomId && rooms[currentRoomId]){
-            rooms[currentRoomId].users = rooms[currentRoomId].users.filter(
-                user => user.id !== socket.id
-            );
+    if (currentRoomId) {
+        socket.to(currentRoomId).emit('user-disconnected', { disconnectId: socket.id });
 
-          if(rooms[currentRoomId].users.length === 0){
-                delete rooms[currentRoomId];
-           }
+        if (rooms[currentRoomId]) {
+        rooms[currentRoomId].users = rooms[currentRoomId].users.filter(
+            user => user.id !== socket.id
+        );
+        if (rooms[currentRoomId].users.length === 0) {
+            delete rooms[currentRoomId];
         }
-    })
+        }
+    }
+    });
     // socket.on('conn-init',({userId}) =>{
     //     socket.to(userId).emit('conn-init',{userId:socket.id})
     // })

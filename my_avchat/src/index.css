@@ -292,7 +292,7 @@ form button:active { transform: translateY(0); }
 /* Full-page room shell */
 .room-shell {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr 280px;
   grid-template-rows: 1fr;
   width: 100vw;
   height: 100vh;
@@ -305,8 +305,8 @@ form button:active { transform: translateY(0); }
 /* ── Video Grid Area (left column) ── */
 .video-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  align-content: center;
   gap: 12px;
   padding: 20px;
   overflow-y: auto;
@@ -335,25 +335,8 @@ form button:active { transform: translateY(0); }
   display: block;
   background: #000;
   aspect-ratio: 16/9;
+  min-height: 220px;
   object-fit: cover;
-}
-
-/* Name badge */
-.localVideo::before {
-  content: 'You';
-  position: absolute;
-  top: 10px; left: 12px;
-  font-family: 'DM Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent);
-  background: rgba(8,11,16,0.75);
-  backdrop-filter: blur(6px);
-  padding: 3px 8px;
-  border-radius: 99px;
-  border: 1px solid var(--border);
-  z-index: 2;
 }
 
 /* Controls bar inside local video */
@@ -366,6 +349,26 @@ form button:active { transform: translateY(0); }
   width: 100%;
   background: var(--surface-2);
   border-top: 1px solid var(--border);
+}
+
+.video-name-badge {
+  position: absolute;
+  bottom: 56px;        /* sits just above the controls bar */
+  left: 12px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+  background: rgba(8, 11, 16, 0.72);
+  backdrop-filter: blur(6px);
+  padding: 4px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  z-index: 2;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ── Remote Video ── */
@@ -441,6 +444,28 @@ form button:active { transform: translateY(0); }
 .RemoteVideo svg:hover {
   color: var(--text-primary);
   background: var(--surface-3);
+}
+
+/* Controls bar — give it more breathing room */
+.localVideo > div,
+.RemoteVideo > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;          /* was 16px */
+  padding: 14px 20px; /* was 12px */
+}
+
+/* Icons — bigger hit area */
+.localVideo svg,
+.RemoteVideo svg {
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: var(--transition);
+  padding: 8px;        /* was 6px */
+  border-radius: 8px;
+  width: 36px;         /* force consistent size */
+  height: 36px;
 }
 
 /* Disabled state — red icons passed inline via style={{ color:'red' }}
@@ -728,9 +753,7 @@ svg[style*="color:red"] {
     border-top: 1px solid var(--border);
   }
   .video-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    padding: 12px;
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   }
   .room-shell > button {
     bottom: 280px; /* float above chat panel */
@@ -740,9 +763,7 @@ svg[style*="color:red"] {
 /* Mobile */
 @media (max-width: 540px) {
   .video-grid {
-    grid-template-columns: 1fr 1fr;
-    padding: 10px;
-    gap: 8px;
+    grid-template-columns: 1fr; 
   }
   .localVideo > div,
   .RemoteVideo > div {

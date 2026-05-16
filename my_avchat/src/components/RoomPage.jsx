@@ -4,6 +4,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import Peer from 'simple-peer/simplepeer.min.js';
 import { socket } from "../socket";
 import { FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaPaperPlane, FaPhoneSlash} from "react-icons/fa";
+import RemoteVideo from "./RemoteVideo";
+
 
 export default function RoomPage(){
 
@@ -97,95 +99,90 @@ export default function RoomPage(){
 
     }
     useEffect(() => {
-        const getMedia = async () =>{
-            try{
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video:true,
-                    audio:true
-                });
+    // ── Socket listeners — register FIRST, independent of media ──
+    socket.on('existing-users', (existingUsers) => {
+        existingUsers.forEach(user => {
+        createPeerConnection(user.id, user.username, true);
+        });
+    });
 
-                streamRef.current = stream;
+    socket.on('conn-prepare', ({ userId, username }) => {
+        createPeerConnection(userId, username, false);
+    });
 
-                audioRef.current = stream.getAudioTracks()[0];
-                audioRef.current.enabled = micEnabled;
-
-                videoRef.current = stream.getVideoTracks()[0];
-                videoRef.current.enabled = camEnabled;
-                
-                socket.on('existing-users',(existingUsers) => {
-                    existingUsers.forEach(user => {
-                        createPeerConnection(user.id,user.username,true);
-                    });
-                })
-
-                socket.on('user-joined',(username)=>{
-                    console.log(`User ${username} joined `)
-                })
-
-                socket.on('conn-prepare',({userId,username}) => {
-                    console.log(`User ${username} is joining, prepare for connection`);
-                    createPeerConnection(userId,username,false);
-                })
-
-                socket.on('conn-signal',({userId,signaldata}) => {
-                    if (peersRef.current[userId]) {
-                        peersRef.current[userId].signal(signaldata);
-                    } else {
-                        console.warn('Peer not found for userId:', userId);
-                    }
-                })
-
-                socket.on('user-disconnected',({disconnectId}) => {
-                    if(peersRef.current[disconnectId]){
-                        peersRef.current[disconnectId].destroy();
-                    }
-                    delete peersRef.current[disconnectId];
-                    setRemoteUsers(prev => {
-                        const updated = {...prev};
-                        delete updated[disconnectId];
-                        return updated;
-                    });
-
-                })
-
-            if (!userData.isHost && roomId) {
-                socket.emit('join-room', {
-                    roomId: roomId,
-                    username: userData.username
-                });
-            }
-                if (VideoElementRef.current) {
-                VideoElementRef.current.srcObject = stream;
-                }
-                setMediaStatus('ready');
-            }catch(err){
-                console.log('Permission error',err);
-                setMediaStatus('error');
-                if (err.name === 'NotAllowedError') {
-                    setErrorMessage('Camera and microphone access was denied. Please allow permissions and try again.');
-                } else if (err.name === 'NotFoundError') {
-                    setErrorMessage('No camera or microphone found on this device.');
-                } else {
-                    setErrorMessage('Could not access your camera or microphone.');
-                }
-            }
+    socket.on('conn-signal', ({ userId, signaldata }) => {
+        if (peersRef.current[userId]) {
+        peersRef.current[userId].signal(signaldata);
         }
-        getMedia();
+    });
 
-        return () => {
-            socket.off('user-joined');
-            socket.off('conn-prepare');
-            socket.off('conn-init');
-            socket.off('conn-signal');
-            socket.off('existing-users');
-            socket.off('user-disconnected');
+    socket.on('user-disconnected', ({ disconnectId }) => {
+        if (peersRef.current[disconnectId]) {
+        peersRef.current[disconnectId].destroy();
+        delete peersRef.current[disconnectId];
+        }
+        setRemoteUsers(prev => {
+        const updated = { ...prev };
+        delete updated[disconnectId];
+        return updated;
+        });
+    });
 
-            streamRef.current?.getTracks().forEach(track => track.stop());
+    socket.on('user-joined', (username) => {
+        console.log(`User ${username} joined`);
+    });
 
-            Object.values(peersRef.current).forEach(peer => peer.destroy());
-            peersRef.current = {};
-        };
-    },[])  
+    // ── Media — separate, after listeners ──
+    const getMedia = async () => {
+        try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: true, audio: true
+        });
+        streamRef.current = stream;
+        audioRef.current = stream.getAudioTracks()[0];
+        audioRef.current.enabled = micEnabled;
+        videoRef.current = stream.getVideoTracks()[0];
+        videoRef.current.enabled = camEnabled;
+
+        if (!userData.isHost && roomId) {
+            socket.emit('join-room', { roomId, username: userData.username });
+        }
+
+        if (VideoElementRef.current) {
+            VideoElementRef.current.srcObject = stream;
+        }
+        setMediaStatus('ready');
+        } catch (err) {
+        setMediaStatus('error');
+        if (err.name === 'NotAllowedError') {
+            setErrorMessage('Camera and microphone access was denied.');
+        } else if (err.name === 'NotFoundError') {
+            setErrorMessage('No camera or microphone found.');
+        } else {
+            setErrorMessage('Could not access your camera or microphone.');
+        }
+        }
+    };
+
+    getMedia();
+
+    return () => {
+        socket.off('user-joined');
+        socket.off('conn-prepare');
+        socket.off('conn-signal');
+        socket.off('existing-users');
+        socket.off('user-disconnected');
+        streamRef.current?.getTracks().forEach(track => track.stop());
+        Object.values(peersRef.current).forEach(peer => peer.destroy());
+        peersRef.current = {};
+    };
+    }, []);
+
+    useEffect(() => {
+        if (VideoElementRef.current && streamRef.current) {
+            VideoElementRef.current.srcObject = streamRef.current;
+        }
+    }, [mediaStatus]); 
 
     const toggleMic = () =>{
         const newState = !micEnabled;
@@ -236,9 +233,9 @@ export default function RoomPage(){
             if(peer.connected){
                 peer.send(JSON.stringify(chat));
                 console.log(messages);
-                setChatInput('');
             }
         })
+        setChatInput('');
     }
 
     const endCall = () => {
@@ -272,19 +269,16 @@ return (
 
         <div className="video-grid">
             <div className="localVideo">
-                <video ref={VideoElementRef} autoPlay playsInline muted></video>
-                <div>
-                    {micEnabled ?
-                        <FaMicrophone size={24} onClick={toggleMic} />
-                        :
-                        <FaMicrophoneSlash size={24} onClick={toggleMic} style={{ color: 'red' }} />
-                    }
-                    {camEnabled ?
-                        <FaVideo size={24} onClick={toggleCam} />
-                        :
-                        <FaVideoSlash size={24} onClick={toggleCam} style={{ color: 'red' }} />
-                    }
-                </div>
+            <video ref={VideoElementRef} autoPlay playsInline muted />
+            <span className="video-name-badge">{userData.username} (You)</span>
+            <div>
+                {micEnabled
+                ? <FaMicrophone size={18} onClick={toggleMic} />
+                : <FaMicrophoneSlash size={18} onClick={toggleMic} style={{ color: 'red' }} />}
+                {camEnabled
+                ? <FaVideo size={18} onClick={toggleCam} />
+                : <FaVideoSlash size={18} onClick={toggleCam} style={{ color: 'red' }} />}
+            </div>
             </div>
 
             {Object.keys(remoteUsers).length === 0 && (
@@ -295,26 +289,7 @@ return (
             )}
 
             {Object.entries(remoteUsers).map(([userId, user]) => (
-                <div className="RemoteVideo" key={userId}>
-                    <video ref={el => {
-                        if (el && user.stream) {
-                            el.srcObject = user.stream;
-                            el.play();
-                        }
-                    }} autoPlay playsInline></video>
-                    <div>
-                        {user.micEnabled ?
-                            <FaMicrophone size={24} />
-                            :
-                            <FaMicrophoneSlash size={24} style={{ color: 'red' }} />
-                        }
-                        {user.camEnabled ?
-                            <FaVideo size={24} />
-                            :
-                            <FaVideoSlash size={24} style={{ color: 'red' }} />
-                        }
-                    </div>
-                </div>
+            <RemoteVideo key={userId} userId={userId} user={user} />
             ))}
 
         </div> 
