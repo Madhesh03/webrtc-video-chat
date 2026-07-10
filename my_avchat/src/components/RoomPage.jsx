@@ -3,7 +3,7 @@ import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import Peer from 'simple-peer/simplepeer.min.js';
 import { socket } from "../socket";
-import { FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaPaperPlane, FaPhoneSlash} from "react-icons/fa";
+import { FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaPaperPlane, FaPhoneSlash, FaCopy, FaCheck } from "react-icons/fa";
 import RemoteVideo from "./RemoteVideo";
 
 
@@ -29,6 +29,14 @@ export default function RoomPage(){
     const [messages,setMessages] = useState([]);
     const [mediaStatus, setMediaStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
     const [errorMessage, setErrorMessage] = useState('');
+    const [copied, setCopied] = useState(false);
+
+    const copyRoomId = () => {
+        navigator.clipboard.writeText(roomId).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+        });
+    };
     
     const createPeerConnection = (userId,username,isInitiator) => {
                     const peer = new Peer({
@@ -99,7 +107,6 @@ export default function RoomPage(){
 
     }
     useEffect(() => {
-    // ── Socket listeners — register FIRST, independent of media ──
     socket.on('existing-users', (existingUsers) => {
         existingUsers.forEach(user => {
         createPeerConnection(user.id, user.username, true);
@@ -132,7 +139,6 @@ export default function RoomPage(){
         console.log(`User ${username} joined`);
     });
 
-    // ── Media — separate, after listeners ──
     const getMedia = async () => {
         try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -266,7 +272,13 @@ export default function RoomPage(){
     }
 return (
     <div className="room-shell">
-
+         <div className="room-id-badge">
+            <span className="room-id-label">Room</span>
+            <span className="room-id-value">{roomId}</span>
+            <button className={copied ? 'copied' : ''} onClick={copyRoomId} title="Copy room ID">
+                {copied ? <FaCheck size={14} /> : <FaCopy size={14} />}
+            </button> 
+          </div>
         <div className="video-grid">
             <div className="localVideo">
             <video ref={VideoElementRef} autoPlay playsInline muted />

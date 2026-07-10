@@ -7,7 +7,9 @@ const initialState = {
 }
 const roomSlice = createSlice({
     name:"room",
+
     initialState,
+    
     reducers: {
         setRoomData: (state,action) => {
             const {username, isHost} = action.payload;

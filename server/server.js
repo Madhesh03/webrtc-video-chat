@@ -63,9 +63,9 @@ io.on('connection',(socket) => {
 
         currentRoomId = roomId;
         currentUser = username;
-        // const existingUsers = rooms[roomId].users.map(user => user);
+        
         const existingUsers = rooms[roomId].users.filter(user => user.id !== socket.id);
-        console.log('existing users received:', existingUsers); // ← add this
+        console.log('existing users received:', existingUsers);
 
         socket.emit('existing-users',existingUsers);
         
