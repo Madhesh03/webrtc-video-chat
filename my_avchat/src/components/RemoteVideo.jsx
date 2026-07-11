@@ -1,7 +1,7 @@
-import {useEffect, useRef, useState } from "react";
-import { FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaPaperPlane, FaPhoneSlash} from "react-icons/fa";
+import { useEffect, useRef } from "react";
+import { FaMicrophoneSlash } from "react-icons/fa";
 
-export default function RemoteVideo({ userId, user }) {
+export default function RemoteVideo({ user }) {
   const videoEl = useRef(null);
 
   useEffect(() => {
@@ -9,19 +9,19 @@ export default function RemoteVideo({ userId, user }) {
       videoEl.current.srcObject = user.stream;
       videoEl.current.play().catch(() => {});
     }
-  }, [user.stream]);    
+  }, [user.stream]);
+
+  const initial = (user.username || '?').trim().charAt(0).toUpperCase();
 
   return (
-    <div className="RemoteVideo">
+    <div className="tile">
       <video ref={videoEl} autoPlay playsInline />
-      <span className="video-name-badge">{user.username}</span>
-      <div>
-        {user.micEnabled
-          ? <FaMicrophone size={18} />
-          : <FaMicrophoneSlash size={18} style={{ color: 'red' }} />}
-        {user.camEnabled
-          ? <FaVideo size={18} />
-          : <FaVideoSlash size={18} style={{ color: 'red' }} />}
+      {!user.camEnabled && (
+        <div className="tile-avatar"><span>{initial}</span></div>
+      )}
+      <div className="tile-bar">
+        <span className="tile-name">{user.username}</span>
+        {!user.micEnabled && <FaMicrophoneSlash className="tile-mic-off" size={13} />}
       </div>
     </div>
   );

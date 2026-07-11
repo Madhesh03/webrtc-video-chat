@@ -3,7 +3,7 @@ import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import Peer from 'simple-peer/simplepeer.min.js';
 import { socket } from "../socket";
-import { FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaPaperPlane, FaPhoneSlash, FaCopy, FaCheck } from "react-icons/fa";
+import { FaMicrophone, FaMicrophoneSlash, FaVideo, FaVideoSlash, FaPaperPlane, FaPhoneSlash, FaCopy, FaCheck, FaCommentDots, FaTimes } from "react-icons/fa";
 import RemoteVideo from "./RemoteVideo";
 
 
@@ -30,6 +30,10 @@ export default function RoomPage(){
     const [mediaStatus, setMediaStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
     const [errorMessage, setErrorMessage] = useState('');
     const [copied, setCopied] = useState(false);
+    const [chatOpen, setChatOpen] = useState(false);
+
+    const initial = (userData.username || '?').trim().charAt(0).toUpperCase();
+    const participantCount = Object.keys(remoteUsers).length + 1;
 
     const copyRoomId = () => {
         navigator.clipboard.writeText(roomId).then(() => {
@@ -228,7 +232,9 @@ export default function RoomPage(){
         })
     }
 
-    const sendMessage = () =>{
+    const sendMessage = (e) =>{
+        if (e) e.preventDefault();
+        if (!chatInput.trim()) return;
         const chat = {
             type : 'message',
             text : chatInput,
@@ -271,60 +277,110 @@ export default function RoomPage(){
         );
     }
 return (
-    <div className="room-shell">
-         <div className="room-id-badge">
-            <span className="room-id-label">Room</span>
-            <span className="room-id-value">{roomId}</span>
-            <button className={copied ? 'copied' : ''} onClick={copyRoomId} title="Copy room ID">
-                {copied ? <FaCheck size={14} /> : <FaCopy size={14} />}
-            </button> 
-          </div>
-        <div className="video-grid">
-            <div className="localVideo">
-            <video ref={VideoElementRef} autoPlay playsInline muted />
-            <span className="video-name-badge">{userData.username} (You)</span>
-            <div>
-                {micEnabled
-                ? <FaMicrophone size={18} onClick={toggleMic} />
-                : <FaMicrophoneSlash size={18} onClick={toggleMic} style={{ color: 'red' }} />}
-                {camEnabled
-                ? <FaVideo size={18} onClick={toggleCam} />
-                : <FaVideoSlash size={18} onClick={toggleCam} style={{ color: 'red' }} />}
+    <div className={`room ${chatOpen ? 'room--chat-open' : ''}`}>
+        <header className="topbar">
+            <div className="brand">
+                <span className="brand-dot" />
+                MEETSPACE
             </div>
+            <button
+                className={`room-pill ${copied ? 'is-copied' : ''}`}
+                onClick={copyRoomId}
+                title="Copy room ID"
+            >
+                <span className="room-pill-label">Room</span>
+                <span className="room-pill-value">{roomId}</span>
+                {copied ? <FaCheck size={12} /> : <FaCopy size={12} />}
+            </button>
+        </header>
+
+        <main className="stage">
+            <div className="video-grid" data-count={participantCount}>
+                <div className="tile">
+                    <video ref={VideoElementRef} autoPlay playsInline muted />
+                    {!camEnabled && (
+                        <div className="tile-avatar"><span>{initial}</span></div>
+                    )}
+                    <div className="tile-bar">
+                        <span className="tile-name">{userData.username} (You)</span>
+                        {!micEnabled && <FaMicrophoneSlash className="tile-mic-off" size={13} />}
+                    </div>
+                </div>
+
+                {Object.entries(remoteUsers).map(([userId, user]) => (
+                    <RemoteVideo key={userId} userId={userId} user={user} />
+                ))}
             </div>
 
             {Object.keys(remoteUsers).length === 0 && (
-                <div className="waiting-banner">
-                    <div className="waiting-dot"></div>
-                    Waiting for others to join...
+                <div className="waiting">
+                    <div className="waiting-ring">
+                        <span className="waiting-dot" />
+                    </div>
+                    <p className="waiting-title">Waiting for others to join</p>
+                    <p className="waiting-sub">Share the room ID to invite people</p>
                 </div>
             )}
+        </main>
 
-            {Object.entries(remoteUsers).map(([userId, user]) => (
-            <RemoteVideo key={userId} userId={userId} user={user} />
-            ))}
-
-        </div> 
-
-        <div className="chat-container">
-            <div className="show-messages">
-            {messages.map((message, index) => (
-                <div key={index} className={message.sender === userData.username ? 'self' : ''}>
-                    <p style={{ color: 'white' }}>{message.text}</p>
-                    <p>{message.sender}</p>
-                </div>
-            ))}
+        <aside className="chat-panel">
+            <div className="chat-head">
+                <span>Chat</span>
+                <button className="chat-close" onClick={() => setChatOpen(false)} title="Close chat">
+                    <FaTimes size={14} />
+                </button>
             </div>
-            <div className="chat-input-row">
-                <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} />
-                <FaPaperPlane size={24} onClick={sendMessage} />
+            <div className="chat-messages">
+                {messages.length === 0 && (
+                    <p className="chat-empty">No messages yet. Say hello 👋</p>
+                )}
+                {messages.map((message, index) => (
+                    <div key={index} className={`msg ${message.sender === userData.username ? 'msg--self' : ''}`}>
+                        <p className="msg-text">{message.text}</p>
+                        <span className="msg-sender">{message.sender}</span>
+                    </div>
+                ))}
             </div>
+            <form className="chat-form" onSubmit={sendMessage}>
+                <input
+                    type="text"
+                    placeholder="Type a message…"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                />
+                <button type="submit" className="chat-send" title="Send">
+                    <FaPaperPlane size={15} />
+                </button>
+            </form>
+        </aside>
+
+        <div className="dock">
+            <button
+                className={`dock-btn ${micEnabled ? '' : 'is-off'}`}
+                onClick={toggleMic}
+                title={micEnabled ? 'Mute microphone' : 'Unmute microphone'}
+            >
+                {micEnabled ? <FaMicrophone size={18} /> : <FaMicrophoneSlash size={18} />}
+            </button>
+            <button
+                className={`dock-btn ${camEnabled ? '' : 'is-off'}`}
+                onClick={toggleCam}
+                title={camEnabled ? 'Turn off camera' : 'Turn on camera'}
+            >
+                {camEnabled ? <FaVideo size={18} /> : <FaVideoSlash size={18} />}
+            </button>
+            <button
+                className={`dock-btn ${chatOpen ? 'is-active' : ''}`}
+                onClick={() => setChatOpen((v) => !v)}
+                title="Toggle chat"
+            >
+                <FaCommentDots size={18} />
+                {messages.length > 0 && !chatOpen && <span className="dock-badge" />}
+            </button>
+            <button className="dock-btn dock-btn--end" onClick={endCall} title="Leave call">
+                <FaPhoneSlash size={18} />
+            </button>
         </div>
-
-        <button onClick={endCall}>
-            <FaPhoneSlash size={20} />
-        </button>
-
     </div>
 )
 }
